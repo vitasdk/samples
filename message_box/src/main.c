@@ -2,20 +2,10 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include "gxm_base.h"
-#include <psp2/gxm.h>
-#include <psp2/display.h>
+#include <psp2/kernel/processmgr.h>
 #include <psp2/message_dialog.h>
 
 #define zero_memory(v) memset(&v, 0, sizeof(v))
-#define ALIGN(x, a)	(((x) + ((a) - 1)) & ~((a) - 1))
-
-typedef struct{
-	void*data;
-	SceGxmSyncObject*sync;
-	SceGxmColorSurface surf;
-	SceUID uid;
-}displayBuffer;
-
 
 typedef struct MessageBoxButton
 {
@@ -34,7 +24,7 @@ typedef struct MessageBoxData
 bool VITA_ShowMessageBox(const MessageBoxData *messageboxdata, int *buttonID);
 
 
-int main(int argc, const char *argv[]) {
+int main(void) {
 	MessageBoxData msgBox;
 
 	msgBox.title = "Box displays 'OK' as an option when you use numbuttons == 1";
@@ -46,7 +36,7 @@ int main(int argc, const char *argv[]) {
 	msgBox.buttons[1].buttonID = 1;
 	msgBox.buttons[2].text = "Custom Button 3";
 	msgBox.buttons[2].buttonID = 2;
-	int selectedButton;
+	int selectedButton = -1;
 
 	for(int i = 1; i < 4; i++)
 	{
@@ -56,10 +46,14 @@ int main(int argc, const char *argv[]) {
 		if(i == 3)
 			msgBox.title = "Box displays custom messages whenever you use numbuttons == 3";
 
-		VITA_ShowMessageBox(&msgBox, &selectedButton);
-
+		if (!VITA_ShowMessageBox(&msgBox, &selectedButton)) {
+			printf("VITA_ShowMessageBox failed on iteration %d\n", i);
+			break;
+		}
+		printf("Selected button ID: %d\n", selectedButton);
 	}
-	//here
+
+	sceKernelExitProcess(0);
 	return 0;
 }
 
@@ -70,7 +64,6 @@ bool VITA_ShowMessageBox(const MessageBoxData *messageboxdata, int *buttonID)
     SceMsgDialogParam param;
     SceMsgDialogUserMessageParam msgParam;
     SceMsgDialogButtonsParam buttonParam;
-    SceDisplayFrameBuf dispparam;
     char message[512];
 
     SceMsgDialogResult dialog_result;
@@ -106,8 +99,6 @@ bool VITA_ShowMessageBox(const MessageBoxData *messageboxdata, int *buttonID)
     }
     param.userMsgParam = &msgParam;
 
-    dispparam.size = sizeof(dispparam);
-
     init_result = sceMsgDialogInit(&param);
 
     // Setup display if it hasn't been initialized before
@@ -117,15 +108,22 @@ bool VITA_ShowMessageBox(const MessageBoxData *messageboxdata, int *buttonID)
         setup_minimal_gxm = true;
     }
 
+    if (init_result < 0) {
+        if (setup_minimal_gxm) {
+            gxm_minimal_term_for_common_dialog();
+        }
+        return false;
+    }
+
     gxm_init_for_common_dialog();
 
-    if (init_result >= 0) {
-        while (sceMsgDialogGetStatus() == SCE_COMMON_DIALOG_STATUS_RUNNING) {
-            gxm_swap_for_common_dialog();
-        }
-        zero_memory(dialog_result);
-        sceMsgDialogGetResult(&dialog_result);
+    while (sceMsgDialogGetStatus() == SCE_COMMON_DIALOG_STATUS_RUNNING) {
+        gxm_swap_for_common_dialog();
+    }
+    zero_memory(dialog_result);
+    sceMsgDialogGetResult(&dialog_result);
 
+    if (buttonID) {
         if (dialog_result.buttonId == SCE_MSG_DIALOG_BUTTON_ID_BUTTON1) {
             *buttonID = messageboxdata->buttons[0].buttonID;
         } else if (dialog_result.buttonId == SCE_MSG_DIALOG_BUTTON_ID_BUTTON2) {
@@ -139,10 +137,8 @@ bool VITA_ShowMessageBox(const MessageBoxData *messageboxdata, int *buttonID)
         } else if (dialog_result.buttonId == SCE_MSG_DIALOG_BUTTON_ID_OK) {
             *buttonID = messageboxdata->buttons[0].buttonID;
         }
-        sceMsgDialogTerm();
-    } else {
-        return false;
     }
+    sceMsgDialogTerm();
 
     gxm_term_for_common_dialog();
 
