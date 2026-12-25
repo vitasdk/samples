@@ -32,6 +32,10 @@ target_link_libraries(${PROJECT_NAME}
   SDL2::SDL2
 )
 
+# SDL2 pulls in vitaGL, a static library that needs the C++ runtime.
+# Link with the C++ driver so that libstdc++ comes after it.
+set_target_properties(${PROJECT_NAME} PROPERTIES LINKER_LANGUAGE CXX)
+
 vita_create_self(${PROJECT_NAME}.self ${PROJECT_NAME})
 vita_create_vpk(${PROJECT_NAME}.vpk ${VITA_TITLEID} ${PROJECT_NAME}.self
   VERSION ${VITA_VERSION}
