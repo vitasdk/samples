@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: vdpm install curl openssl sdl2 sdl3 soloud zlib
+        run: vdpm install curl sdl2 sdl3 soloud zlib
         env:
           VDPM_NONINTERACTIVE: 1
       - name: CMake
