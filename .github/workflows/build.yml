@@ -5,9 +5,13 @@ on: [ push, pull_request ]
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: vitasdk/vitasdk:latest
+    container: vitasdk/vitasdk:minimal
     steps:
       - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: vdpm install curl sdl2 sdl3 soloud zlib
+        env:
+          VDPM_NONINTERACTIVE: 1
       - name: CMake
         run: |
           cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake
